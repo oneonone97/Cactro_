@@ -1,5 +1,6 @@
 .env
 .env.example
+test_system.ps1
 env/
 venv/
 __pycache__/

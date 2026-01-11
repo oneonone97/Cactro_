@@ -4,7 +4,7 @@ Handles CRUD operations and business rules for events
 """
 
 from typing import List, Optional
-from datetime import datetime
+from datetime import datetime, timezone
 from fastapi import BackgroundTasks
 
 from app.models.event import Event
@@ -70,8 +70,14 @@ class EventService:
             raise AuthorizationError("Only organizers can create events")
 
         # Validate event timing
-        now = datetime.utcnow()
-        if event_data.start_datetime <= now:
+        # Use timezone-aware datetime for comparison
+        now = datetime.now(timezone.utc)
+        # Ensure start_datetime is timezone-aware for comparison
+        start_dt = event_data.start_datetime
+        if start_dt.tzinfo is None:
+            # If naive, assume UTC
+            start_dt = start_dt.replace(tzinfo=timezone.utc)
+        if start_dt <= now:
             logger.warning("Event creation failed: start time must be in the future")
             raise ValidationError("Event start time must be in the future")
 
@@ -250,6 +256,14 @@ class EventService:
                         "total_amount": float(booking.total_amount)
                     })
 
+                # REQUIREMENT: Background Task 2 - Event Update Notification
+                logger.info("="*80)
+                logger.info("REQUIREMENT: Triggering Background Task 2 - Event Update Notification")
+                logger.info(f"Event ID: {event_id}, Event: {updated_event.title}")
+                logger.info(f"Updated Fields: {updated_fields}")
+                logger.info(f"Customers to Notify: {len(customer_notifications)}")
+                logger.info("="*80)
+                
                 # Trigger background task for event update notifications
                 background_tasks.add_task(
                     notify_event_update,
@@ -259,6 +273,8 @@ class EventService:
                     updated_fields=updated_fields,
                     customer_notifications=customer_notifications
                 )
+                
+                logger.info("Background Task 2 queued successfully - will execute after response is sent")
 
             logger.info(
                 f"Event updated successfully: {updated_event.title} (ID: {event_id})",

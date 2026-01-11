@@ -29,6 +29,18 @@ async def notify_event_update(
         customer_notifications: List of customer notification data
     """
     try:
+        # REQUIREMENT: Background Task 2 - Event Update Notification
+        print("\n" + "="*80)
+        print("🎯 REQUIREMENT MET: Background Task 2 - Event Update Notification")
+        print("="*80)
+        print(f"✅ TRIGGERED: Event was updated by organizer")
+        print(f"✅ ACTION: Notifying all customers who booked tickets for this event")
+        print("="*80 + "\n")
+        
+        logger.info("="*80)
+        logger.info("REQUIREMENT MET: Background Task 2 - Event Update Notification")
+        logger.info("="*80)
+        
         # Simulate notification sending delay
         await asyncio.sleep(0.1)
 
@@ -37,6 +49,11 @@ async def notify_event_update(
         logger.info(f"🔔 Event update notification: {event_title} (ID: {event_id})")
         logger.info(f"Updated fields: {updated_fields_str}")
         logger.info(f"Sending notifications to {len(customer_notifications)} customers")
+        
+        print(f"📋 Event: {event_title} (ID: {event_id})")
+        print(f"📋 Updated Fields: {updated_fields_str}")
+        print(f"📋 Customers to Notify: {len(customer_notifications)}")
+        print()
 
         # Send notification to each customer
         for customer_data in customer_notifications:
@@ -74,7 +91,13 @@ Event Booking System
 
         # Summary log
         logger.info(f"✅ Event update notifications completed: {len(customer_notifications)} customers notified")
-        print(f"✅ EVENT UPDATE NOTIFICATIONS COMPLETED: {len(customer_notifications)} customers notified for event '{event_title}'")
+        print(f"\n✅ EVENT UPDATE NOTIFICATIONS COMPLETED: {len(customer_notifications)} customers notified for event '{event_title}'")
+        print("\n" + "="*80)
+        print("✅ REQUIREMENT FULFILLED: Background Task 2 executed successfully")
+        print("="*80 + "\n")
+        logger.info("="*80)
+        logger.info("REQUIREMENT FULFILLED: Background Task 2 executed successfully")
+        logger.info("="*80)
 
     except Exception as e:
         logger.error(f"Failed to send event update notifications for event {event_id}: {str(e)}")

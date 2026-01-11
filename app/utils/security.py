@@ -38,12 +38,21 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
     """
     try:
         if pwd_context:
-            result = pwd_context.verify(plain_password, hashed_password)
+            try:
+                result = pwd_context.verify(plain_password, hashed_password)
+                logger.debug("Password verification completed (passlib)")
+                return result
+            except Exception as e:
+                logger.debug(f"Passlib verification failed, trying direct bcrypt: {str(e)}")
+                # Fallback to direct bcrypt if passlib fails
+                result = bcrypt.checkpw(plain_password.encode('utf-8'), hashed_password.encode('utf-8'))
+                logger.debug("Password verification completed (direct bcrypt)")
+                return result
         else:
-            # Fallback to direct bcrypt
+            # Use direct bcrypt
             result = bcrypt.checkpw(plain_password.encode('utf-8'), hashed_password.encode('utf-8'))
-        logger.debug("Password verification completed")
-        return result
+            logger.debug("Password verification completed (direct bcrypt)")
+            return result
     except Exception as e:
         logger.error(f"Error verifying password: {str(e)}")
         return False

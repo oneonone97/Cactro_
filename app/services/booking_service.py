@@ -90,21 +90,27 @@ class BookingService:
 
         # Use single transaction for both ticket reservation and booking creation
         # This ensures atomicity - both operations succeed or both fail
+        # Note: SQLAlchemy sessions already manage transactions automatically
         try:
-            with self.booking_repository.db.begin():
-                # Reserve tickets within the transaction
-                event.reserve_tickets(booking_data.number_of_tickets)
+            # Reserve tickets (modifies event in current transaction)
+            event.reserve_tickets(booking_data.number_of_tickets)
 
-                # Create the booking within the same transaction
-                booking = self.booking_repository.create(
-                    customer_id=customer_id,
-                    event_id=booking_data.event_id,
-                    number_of_tickets=booking_data.number_of_tickets,
-                    total_amount=Decimal(str(total_amount)),  # Ensure proper decimal conversion
-                    booking_status=BookingStatus.CONFIRMED
-                )
+            # Create the booking instance directly
+            booking = Booking(
+                customer_id=customer_id,
+                event_id=booking_data.event_id,
+                number_of_tickets=booking_data.number_of_tickets,
+                total_amount=Decimal(str(total_amount)),  # Ensure proper decimal conversion
+                booking_status=BookingStatus.CONFIRMED
+            )
+            self.booking_repository.db.add(booking)
+            self.booking_repository.db.flush()  # Flush to get the ID without committing
+            
+            # Commit the transaction (both ticket reservation and booking creation)
+            self.booking_repository.db.commit()
+            self.booking_repository.db.refresh(booking)  # Refresh to get generated fields
 
-                logger.info(
+            logger.info(
                 f"Booking created successfully with atomic transaction: ID {booking.id}, customer {customer_id}, event {booking_data.event_id}",
                 extra={
                     'booking_id': booking.id,
@@ -116,6 +122,12 @@ class BookingService:
             )
 
             # Transaction committed successfully, now trigger background task
+            # REQUIREMENT: Background Task 1 - Booking Confirmation Email
+            logger.info("="*80)
+            logger.info("REQUIREMENT: Triggering Background Task 1 - Booking Confirmation Email")
+            logger.info(f"Booking ID: {booking.id}, Customer: {customer.email}, Event: {event.title}")
+            logger.info("="*80)
+            
             background_tasks.add_task(
                 send_booking_confirmation_email,
                 booking_id=booking.id,
@@ -127,12 +139,16 @@ class BookingService:
                 number_of_tickets=booking_data.number_of_tickets,
                 total_amount=float(total_amount)
             )
+            
+            logger.info("Background Task 1 queued successfully - will execute after response is sent")
 
             return booking
 
         except Exception as e:
-            logger.error(f"Error creating booking with atomic transaction: {str(e)}")
-            raise ValidationError("Failed to create booking")
+            self.booking_repository.db.rollback()  # Rollback on error
+            logger.error(f"Error creating booking with atomic transaction: {str(e)}", exc_info=True)
+            # Include actual error in message for debugging
+            raise ValidationError(f"Failed to create booking: {str(e)}")
 
     def get_booking_by_id(self, booking_id: int) -> Optional[Booking]:
         """

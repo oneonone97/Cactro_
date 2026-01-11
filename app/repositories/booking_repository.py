@@ -5,7 +5,7 @@ Provides data access operations specific to Booking model
 
 from typing import Optional, List
 from sqlalchemy.orm import Session
-from sqlalchemy import desc
+from sqlalchemy import desc, and_
 
 from app.models.booking import Booking, BookingStatus
 from app.repositories.base import BaseRepository
